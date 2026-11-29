@@ -1,4 +1,13 @@
 r"""
+This file is part of the sage-periodicnet project. Here we define the basic
+class object for periodic directed graphs, which is a subclass of the Sage 
+DiGraph class.
+
+For further information see the documentation of the PGraph class in pgraph.py.
+This file is going to be not updated as frequently as pgraph.py, 
+since in our applications our graphs are assumed to be symmetric (i.e. undirected).
+And in these cases, the direction of edges is just to define potential flows and
+derivates.
 """
 from sage.graphs.digraph import DiGraph
 from sage.graphs.generic_graph import GenericGraph
@@ -7,7 +16,7 @@ from sage.groups.abelian_gps.abelian_group import AbelianGroup_class
 from sage.structure.element import parent
 
 
-class PeriodicDiGraph(DiGraph):
+class PDiGraph(DiGraph):
     r"""
 
     """
@@ -19,7 +28,7 @@ class PeriodicDiGraph(DiGraph):
                  immutable=False, hash_labels=None):
 
         # Define the group acting on G
-        if group is None and isinstance(data, PeridoicDiGraph):
+        if group is None and isinstance(data, PDiGraph):
             group = data.group()
         self._group = group
 

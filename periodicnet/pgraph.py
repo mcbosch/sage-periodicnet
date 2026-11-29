@@ -1,4 +1,9 @@
 r"""
+This file is part of the sage-periodicnet project. Here we define the basic
+class object for periodic graphs, which is a subclass of the Sage Graph class.
+Thus, it inherits all the methods and we only define the new methods and attributes
+that our periodic graphs have (e.g. the group acting on the graph,
+the internal bridge edges, etc.).
 """
 from sage.graphs.graph import Graph
 from sage.graphs.generic_graph import GenericGraph
@@ -7,7 +12,7 @@ from sage.groups.abelian_gps.abelian_group import AbelianGroup_class
 from sage.structure.element import parent
 
 
-class PeriodicGraph(Graph):
+class PGraph(Graph):
     r"""
     """
 
@@ -18,7 +23,7 @@ class PeriodicGraph(Graph):
                  immutable=False, hash_labels=None):
 
         # Define the group acting on G
-        if group is None and isinstance(data, PeriodicGraph):
+        if group is None and isinstance(data, PGraph):
             group = data.group()
         self._group = group
 
