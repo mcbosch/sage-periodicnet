@@ -24,14 +24,14 @@ SageMath is a big package, and we will need to setup correctly our enviorment to
 
 For now I explain how to setup the enviorment using a Linux machine and the python package manager `uv`. We are using `python=3.13` version, so I encourage you to use the same one.
 
-```
+```bash
 uv venv --python 3.13
 source .venv/bin/activate
 ```
 
-```
+```bash
 uv pip install -r requirements.txt
 uv pip install passagemath-standard
 ```
 
-With this we will be ready to execute the first experiments
+With this we will be ready to execute the first experiments. Maybe now we it is redundant; I hope that when everything it is more clear and the pyproject.toml is configured, we can just execute `pip install sage-periodicnet`.
