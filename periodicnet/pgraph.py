@@ -114,8 +114,8 @@ class PGraph(Graph):
             if not isinstance(parent(index), AbelianGroup_class):
                 raise ValueError("the group of the periodic graph is not defined")
             self._group = parent(index)
-        
-        elif parent(index) != self._group:
+    
+        elif parent(index) != self._group and index is not None:
             raise ValueError("the defined index is not a group element")
         
         return self._group.one() if index is None else self._group(index)
