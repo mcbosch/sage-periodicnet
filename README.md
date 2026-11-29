@@ -17,3 +17,21 @@ $$
 ind_H(e):=\xi(\partial_+e)(\xi(\partial_-e))^{-1}\in \Gamma.
 $$
 Then the indices generates $\Gamma$, and it's a good way to move around copies of the fundamental domain in the graph.
+
+## Virtual Enviorment Setup
+
+SageMath is a big package, and we will need to setup correctly our enviorment to work without any problem. If you are in a Windows Machine, you will have to work in the Linux subsystem, executing `wsl`. 
+
+For now I explain how to setup the enviorment using a Linux machine and the python package manager `uv`. We are using `python=3.13` version, so I encourage you to use the same one.
+
+```
+uv venv --python 3.13
+source .venv/bin/activate
+```
+
+```
+uv pip install -r requirements.txt
+uv pip install passagemath-standard
+```
+
+With this we will be ready to execute the first experiments
