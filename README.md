@@ -22,16 +22,10 @@ Then the indices generates $\Gamma$, and it's a good way to move around copies o
 
 SageMath is a big package, and we will need to setup correctly our enviorment to work without any problem. If you are in a Windows Machine, you will have to work in the Linux subsystem, executing `wsl`. 
 
-For now I explain how to setup the enviorment using a Linux machine and the python package manager `uv`. We are using `python=3.13` version, so I encourage you to use the same one.
+For now I explain how to setup the enviorment using a Linux machine and the python package manager conda-forge; which is the easiest way to install the sage software. Now we are using `python=3.13` and sage.all. In the future we will list the necessary sage-math packages to avoid heavy enviorments.
 
 ```bash
-uv venv --python 3.13
-source .venv/bin/activate
+conda create -n periodicnet-env sage python=3.13
+conda activate periodicnet-env
 ```
 
-```bash
-uv pip install -r requirements.txt
-uv pip install passagemath-standard
-```
-
-With this we will be ready to execute the first experiments. Maybe now we it is redundant; I hope that when everything it is more clear and the pyproject.toml is configured, we can just execute `pip install sage-periodicnet`.
