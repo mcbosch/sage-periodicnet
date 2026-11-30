@@ -1,4 +1,4 @@
-import sage.all__sagemath_graphs 
+# import sage.all__sagemath_graphs 
 
 r"""
 This file is part of the sage-periodicnet project. Here we define the basic
@@ -71,7 +71,7 @@ class PGraph(Graph):
         loops = True if loops is None else loops
         multiedges = True if multiedges is None else multiedges
         if immutable:
-            data_structure, sparse = 'sparse', True
+            data_strstucture, sparse = 'sparse', True
 
         # Define fundamental graph
         Graph.__init__(self, data=data, pos=pos, loops=loops, format=format,
@@ -229,6 +229,7 @@ class PGraph(Graph):
 
         O = Graph(multiedges=True, loops=True)
         O.add_vertices((v, str(g)) for v in self for g in S)
+        # TODO Add edge labels (index) ==> For spring Layout.
         O.add_edges(((u, str(g)), (v, str(g * dd['ind']))) for u, v, dd in self.edge_iterator()
                     for g in S if g * dd['ind'] in S)
         return O
