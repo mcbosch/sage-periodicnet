@@ -1,11 +1,15 @@
 from periodicnet.pgraph import PGraph
 
-from sage.matrix.constructor import diagonal_matrix, identity_matrix, matrix
+from sage.matrix.constructor import identity_matrix, matrix
 from sage.calculus.var import var
-from sage.symbolic.constants import pi
 from sage.symbolic.constants import I
 from sage.functions.all import sqrt, exp
 from sage.symbolic.ring import SR
+from sage.structure.element import parent
+from sage.ext.fast_callable import fast_callable
+from sage.rings.complex_double import CDF
+
+import numpy as np
 
 def adjacency_mag(G, weight="weight"):
     r"""
@@ -29,6 +33,8 @@ def adjacency_mag(G, weight="weight"):
         The list of variables corresponding to the characters
         of the indices.
     """
+    assert isinstance(G, PGraph), "G must be a periodic graph"
+
     index_vars = {}
     generators = G.group().gens()
     ngen = len(generators)
@@ -134,3 +140,23 @@ def laplacian(G, weight="weight"):
         
 
     return identity_matrix(n, sparse=True) - A, list(index_vars.values())
+
+def fast_callable_matrix(M, variables, domain = CDF) -> callable:
+
+    F = []
+    for i in range(M.nrows()):
+        row = []
+        for j in range(M.ncols()):
+            if parent(M[i,j]) == SR:
+                row.append(fast_callable(M[i, j], 
+                                         vars=variables, 
+                                         domain=domain))
+            else:
+                row.append(lambda *args: M[i, j])
+        F.append(row)
+
+    def M_num(*args, main_matrix=F):
+
+        return np.array([[f(*args) for f in row] for row in main_matrix])
+
+    return M_num
