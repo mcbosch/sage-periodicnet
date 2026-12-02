@@ -75,7 +75,68 @@ and you will get all the information of the package.
 
 ## Quick Tutorial
 
-TODO
+Our periodic graphs will be encoded in a python object called `PGraph`. This object is an inherit class from the sage `Graph` object. This graph object represents the quotient graph of an action. For a periodic graph, we have to define the abelian group that will be acting on our graph.
+
+```py
+import periodicnet as pnet
+G = pnet.PGraph()
+```
+
+Once we have our graph, we can set the abelian group $\Gamma =\langle g_1,\ldots, g_n\rangle$ that will be acting on our graph indicating the number of generators and the names of the generators
+
+```py
+# Set an abelian group Z²
+G.set_group(ngen=2, names=['g1', 'g2'])
+print(G.group())
+>>> Multiplicative Abelian Group isomorphic to ZxZ
+```
+
+After defining our group, we recomed to keep the generatos in variables because it's important to work with the indices.
+
+```py
+# Store generators in python vars
+g1, g2 = G.group().gens()
+```
+Once we have this set up, we can add edges and indicate the indices that we want. To add edges, we just have to run `G.add_edge(u ,v)`; if the nodes `u` and `v` exists, it just defines the edge, if some of node does not exists first it creates the node and adds the edge. Following the example from above, we could define the hexagonal tesselation with the following lines of code:
+
+```py
+G.add_edge(0, 1) # Creates node 0 and 1 and edge
+G.add_edge(0, 1, index=g1) # Add edge
+G.add_edge(0, 1, index=g2) # Add edge
+```
+
+Now we our graph setted up and we can run our methods. We still don't have visualitzation methods. Soon we will have them to check the graphs we are defining.
+
+### Laplacian
+
+We defined a function that computes the laplacian for the quotient graph. This laplacian treats the index of an edge $e$ as a parameter phase $\alpha_e\in[0,2\pi]$, verifying that if $ind_H(e)=1$, then $\alpha_e=0$. With this phase the edge $e$ is affected by the complex exponential $e^{-i\alpha_e}$. 
+
+The laplacian is a function from the submodule `linalg`, since it depends on variables, it returns the laplacian and the list of variables that depends on:
+
+```py
+L, variables = pnet.linalg.laplacian(G)
+print(variables)
+>>> ['x_g1', 'x_g2']
+print(L)
+>>>
+[                                     1   -1/3*e^(I*x_g1) - 1/3*e^(I*x_g2) - 1/3]
+[-1/3*e^(-I*x_g1) - 1/3*e^(-I*x_g2) - 1/3                                      1]
+```
+
+The submodule `linag` it has a method to define a mapping from the symbolic matrix to a numpy matrix when we call it with specific phases:
+```py
+L_num = pnet.linalg.fast_callable_matrix(L, variables)
+print(L_num(0.5, 0.5))
+>>> array([[ 1.        +0.j        , -0.91838837-0.31961703j],
+           [-0.91838837+0.31961703j,  1.        +0.j        ]])
+```
+
+### Spectrum
+
+To compute the spectrum over the hole periodic graph, we run over the different phases, from $0$ to $2\pi$. To see what values takes each eigenvalue we can compute the image of each eigenvalue by running
+```py
+spectra = pnet.linalg.spectra_covering_graph(G)
+```
 
 ## References
 
