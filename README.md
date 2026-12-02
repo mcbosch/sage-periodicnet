@@ -27,9 +27,9 @@ Note that this fundamental domain it is not exactly a graph because it has edges
 ### Indices
 
 An important thing to work with periodic graphs are the indices of the edges. Because the action is free and we have the condition (2) on the fundamental domain, $\forall v\in$, $\exists! \xi(v)\in \Gamma$ and $v_0\in D_V$ s.t. $v=\xi(v)v_0$. This allows us to define the index of an edge as:
-$$
-ind_H(e):=\xi(\partial_+e)(\xi(\partial_-e))^{-1}\in \Gamma,
-$$
+
+$$ind_H(e):=\xi(\partial_+e)(\xi(\partial_-e))^{-1}\in \Gamma,$$
+
 which is invariant under the any action on the edge.
 Then the indices generates $\Gamma$, and it's a good way to move around copies of the fundamental domain in the graph. 
 
