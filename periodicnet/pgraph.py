@@ -8,7 +8,6 @@ that our periodic graphs have (e.g. the group acting on the graph,
 the internal bridge edges, etc.).
 """
 from sage.graphs.graph import Graph
-from sage.graphs.generic_graph import GenericGraph
 from sage.groups.abelian_gps.abelian_group import AbelianGroup
 from sage.groups.abelian_gps.abelian_group import AbelianGroup_class
 from sage.structure.element import parent
@@ -56,8 +55,8 @@ class PGraph(Graph):
          (0,q^2), (0, p*q^2), (0, p^2*q^2)]
     """
 
-    def __init__(self, data=None, group=None, pos=None, loops=None,
-                 format=None, weighted=None, data_structure='sparse',
+    def __init__(self, data=None, group=None, names=None, pos=None, loops=None,
+                 format=None, data_structure='sparse',
                  vertex_labels=True, name=None, multiedges=None,
                  convert_empty_dict_labels_to_None=None, sparse=True,
                  immutable=False, hash_labels=None):
@@ -65,6 +64,17 @@ class PGraph(Graph):
         # Define the group acting on G
         if group is None and isinstance(data, PGraph):
             group = data.group()
+
+        elif isinstance(group, int):
+            if names:
+                msg = "The names of the name generators does not match the group dim"
+                if len(names) != group:
+                    raise ValueError(msg)
+            else:
+                names = [f'g{i+1}' for i in range(group)]
+
+            group = AbelianGroup(group, names=names)
+
         self._group = group
 
         # bridges u can define multiedges or self-loops
@@ -75,7 +85,7 @@ class PGraph(Graph):
 
         # Define fundamental graph
         Graph.__init__(self, data=data, pos=pos, loops=loops, format=format,
-                         weighted=weighted, data_structure=data_structure,
+                         weighted=None, data_structure=data_structure,
                          vertex_labels=vertex_labels, name=name,
                          multiedges=multiedges,
                          convert_empty_dict_labels_to_None=convert_empty_dict_labels_to_None,
@@ -120,15 +130,12 @@ class PGraph(Graph):
         
         return self._group.one() if index is None else self._group(index)
 
-    def add_edge(self, u, v, label=None, index=None):
+    def add_edge(self, u, v, index=None, **kwargs):
         dd = {}
-        if isinstance(label, dict):
-            dd.update(label)
-        elif label is not None:
-            dd['label'] = label
-        
         if 'ind' not in dd:
             dd['ind'] = self._index(index)
+        for key, value in kwargs.items():
+            dd[key] = value
 
         Graph.add_edge(self, u, v, dd)
 
@@ -137,13 +144,14 @@ class PGraph(Graph):
             u, v, dd = e
             if not isinstance(dd, dict):
                 if dd:
+                    # TODO -> set first value as index?
                     dd = {'label': dd}
                 else:
                     dd = {}
 
             dd['ind'] = dd.get('ind', self._index(None))
             return u, v, dd
-
+        # TODO -> create tests for add_edges
         Graph.add_edges(self, (with_index(e) for e in edges), loops=loops)
 
     def set_edge_label(self, u, v, l):
@@ -153,15 +161,37 @@ class PGraph(Graph):
         pass  # TODO: implement this method
 
     # Structure
-    def set_group(self, group = None, ngen = None, names = None):
+    def set_group(self, group = None, names = None, 
+                  set_indices_one=False):
         r"""
         Set the group `\Gamma` acting on the periodic graph.
         """
-        if group is None:
-            if ngen is None:
-                raise ValueError("either group or ngen must be defined")
-            group = AbelianGroup(ngen, names=names)
+        all_ones = set_indices_one
 
+        if group is None:
+            raise ValueError("either group or ngen must be defined")
+        
+        if isinstance(group, int): 
+            if names:
+                if len(names) != group:
+                    msg = "The length of names does not match group dim"
+                    raise ValueError(msg)
+            else:
+                names = [f'g{i}' for i in range(group)]
+            group = AbelianGroup(group, names=names)
+
+        msg = "Warning: The size of the group is not the same, we set the indices to one"
+        if group.ngens() != self._group.ngens():
+            print(msg)
+            all_ones = True
+
+        for _, _, dd in self.edge_iterator():
+            if all_ones:
+                dd['ind'] = group.one()
+                continue
+            
+            dd['ind'] = group(dd['ind'].exponents())
+                
         self._group = group
 
     def group(self):
