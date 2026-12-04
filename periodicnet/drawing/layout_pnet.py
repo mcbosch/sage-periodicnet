@@ -328,7 +328,7 @@ def spring_layout(
             nnodes, _ = A.shape
             k = dom_size / np.sqrt(nnodes)
         pos = _sparse_fruchterman_reingold(
-            A, k, pos_arr, fixed, iterations, threshold, dim, seed, method, gravity
+            A, k, pos_arr, cons, fixed, iterations, threshold, dim, seed, method, gravity
         )
     else:
         A = pnet.utils.adjacency_matrix_np(G, weight=weight)
@@ -337,7 +337,7 @@ def spring_layout(
             nnodes, _ = A.shape
             k = dom_size / np.sqrt(nnodes)
         pos = _fruchterman_reingold(
-            A, k, pos_arr, fixed, iterations, threshold, dim, seed
+            A, k, pos_arr, cons, fixed, iterations, threshold, dim, seed
         )
     if fixed is None and scale is not None:
         # TODO Define utils
@@ -356,7 +356,7 @@ fruchterman_reingold_layout = spring_layout
 
 @np_random_state(7)
 def _fruchterman_reingold(
-    A, k=None, pos=None, fixed=None, iterations=50, threshold=1e-4, dim=2, seed=None
+    A, k=None, pos=None, cons=None, fixed=None, iterations=50, threshold=1e-4, dim=2, seed=None
 ):
     # Position nodes in adjacency matrix A using Fruchterman-Reingold
     # Entry point for NetworkX graph is fruchterman_reingold_layout()
@@ -426,6 +426,7 @@ def _sparse_fruchterman_reingold(
     A,
     k=None,
     pos=None,
+    cons=None,
     fixed=None,
     iterations=50,
     threshold=1e-4,
@@ -463,7 +464,7 @@ def _sparse_fruchterman_reingold(
 
     if method == "energy":
         return _energy_fruchterman_reingold(
-            A, nnodes, k, pos, fixed, iterations, threshold, dim, gravity
+            A, nnodes, k, pos, cons, fixed, iterations, threshold, dim, gravity
         )
 
     # make sure we have a LIst of Lists representation
@@ -513,7 +514,7 @@ def _sparse_fruchterman_reingold(
 
 
 def _energy_fruchterman_reingold(
-    A, nnodes, k, pos, fixed, iterations, threshold, dim, gravity
+    A, nnodes, k, pos, cons, fixed, iterations, threshold, dim, gravity
 ):
     # Entry point for NetworkX graph is fruchterman_reingold_layout()
     # energy-based version
