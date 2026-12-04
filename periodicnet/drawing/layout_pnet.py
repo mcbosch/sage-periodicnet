@@ -131,7 +131,9 @@ def random_layout(G, center=None, dim=2, seed=None, store_pos_as=None):
     pos = dict(zip(G, pos))
 
     if store_pos_as is not None:
-        pnet.set_node_attributes(G, pos, store_pos_as)
+        dict_save = {n : {store_pos_as: xy} for n, xy in pos.items()}
+        G.set_vertices(dict_save)
+
     return pos
 
 
@@ -311,10 +313,11 @@ def spring_layout(
         return {}
     if len(G) == 1:
         # TODO
-        pos = {pnet.utils.arbitrary_element(G.vertices()): center}
+        pos = {G.vertices()[0]: center}
         if store_pos_as is not None:
-            # TODO
-            pnet.set_node_attributes(G, pos, store_pos_as)
+            dict_save = {n : {store_pos_as: xy} for n, xy in pos.items()}
+            G.set_vertices(dict_save)
+
         return pos
 
     # Sparse matrix
