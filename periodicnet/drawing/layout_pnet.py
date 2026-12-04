@@ -33,11 +33,12 @@ import periodicnet as pnet
 from networkx.utils import np_random_state
 
 __all__ = [
+    "random_layout",
+    "orbit_positions",
     "periodic_layout",
 ]
 
 r"""
-TODO LIST
     I think for our package we can remove the sparse version because we are 
     going to compute the positions with a small graph and then use that each 
     element of the group represents a direction to compute the other directions.
@@ -125,16 +126,29 @@ def orbit_positions(G, pos, directions, orbit_size):
     This method computes the positions of the orbit of
     our graph for an initial position and a dict of directions
     that defines a direction for each group generator.
+
+    Parameters
+    ----------
+        - G : PGraph object
+        - pos : initial positions of the graph G
+        - directions : dict
+            dictionary that at each group generator (string represantation)
+            has a numpy array assigned representing the direction
+        - orbit_size : int
+            size of the orbit we want to compute.
     """
+    import numpy as np
+
     Orbit = G.orbit(orbit_size)
     orb_pos = {}
     for v in Orbit.vertices():
         if v[1] == '1':
-            orb_pos[v] = pos[v[0]]
+            orb_pos[v] = np.array(pos[v[0]], dtype=float)
             continue
 
         movements = v[1].split('*')
-        position0 = pos[v[0]]
+        # copy, otherwise `+=` below would modify the input `pos`
+        position0 = np.array(pos[v[0]], dtype=float)
         for move in movements:
             move = move.split('^')
             g = move[0]
@@ -144,7 +158,6 @@ def orbit_positions(G, pos, directions, orbit_size):
         orb_pos[v] = position0
 
     return orb_pos
-
 
 @np_random_state("seed")
 def periodic_layout(
@@ -204,6 +217,9 @@ def periodic_layout(
         The edge attribute that holds the numerical value used for
         the edge weight.  Larger means a stronger attractive force.
         If None, then all edge weights are 1.
+
+    orbit_size : int (default=3)
+        Size of the orbit ``G.orbit(orbit_size)`` used to compute the layout.
 
     scale : number or None (default: 1)
         Scale factor for positions. Not used unless `fixed is None`.
@@ -270,15 +286,18 @@ def periodic_layout(
 
     if method not in ("auto", "force", "energy"):
         raise ValueError("the method must be either auto, force, or energy.")
-    if method == "auto":
-        method = "force" if len(G) < 500 else "energy"
+
+    from scipy.linalg import null_space, orth
 
     G, center = _process_params(G, center, dim)
+    if len(G) == 0:
+        return {}, {}
 
-    # 1. TODO . Define initial directions for the group generators
-    # 2. TODO . Define positions of orbit with mehod defined above
-    # 3. TODO . Define constraints in variable `cons`
-    cons = None # TODO
+    # Free parameters of the layout: theta = (positions of the fundamental
+    # domain (n rows), direction of each group generator (len(gens) rows)).
+    nodes, gens = list(G), [str(g) for g in G.group().gens()]
+    n, m = len(nodes), len(nodes) + len(G.group().gens())
+    I = np.eye(m)
 
     if fixed is not None:
         if pos is None:
@@ -298,58 +317,86 @@ def periodic_layout(
             dom_size = 1
         pos_arr = seed.rand(len(G), dim) * dom_size + center
 
-        for i, n in enumerate(G):
-            if n in pos:
-                pos_arr[i] = np.asarray(pos[n])
+        for i, v in enumerate(G):
+            if v in pos:
+                pos_arr[i] = np.asarray(pos[v])
     else:
-        pos_arr = None
+        pos_arr = seed.rand(n, dim) + center
         dom_size = 1
 
-    if len(G) == 0:
-        return {}
-    if len(G) == 1:
-        pos = {G.vertices()[0]: center}
-        if store_pos_as is not None:
-            dict_save = {n : {store_pos_as: xy} for n, xy in pos.items()}
-            G.set_vertices(dict_save)
+    # 1. Initial directions: a random vector for each group generator.
+    directions = dict(zip(gens, seed.rand(len(gens), dim)))
 
-        return pos
+    # 2. Initial positions of the orbit, extending the fundamental domain
+    #    with the directions. The orbit is the graph we actually lay out.
+    O = G.orbit(orbit_size)
+    onodes = O.vertices()  # same node order as the adjacency matrix
+    init = orbit_positions(G, dict(zip(nodes, pos_arr)), directions, orbit_size)
+    pos_arr = np.array([init[v] for v in onodes])
+    # orbit_positions is linear in theta, so evaluating it on the unit vectors
+    # gives the matrix M with  orbit_positions = M @ theta.
+    M = orbit_positions(G, dict(zip(nodes, I[:n])), dict(zip(gens, I[n:])), orbit_size)
+    M = np.array([M[v] for v in onodes])
 
-    # Sparse matrix
-    if len(G) >= 500 or method == "energy":
-        A = pnet.utils.adjacency_matrix_scp(G, weight=weight)
+    # 3. Constraints on theta: edges with the same label must have the same
+    #    vector pos[v] + d(ind) - pos[u]. The label is 'ind', plus a hash for
+    #    internal edges (they all have ind 1). Since d(ind) cancels, each row is
+    #    (pos[v] - pos[u]) - (same for the first edge with that label).
+    #    Edges with a unique label (e.g. internal edges) give a zero row.
+    idx, ref, rows = {v: i for i, v in enumerate(nodes)}, {}, [np.zeros(m)]
+    for i, (u, v, dd) in enumerate(G.edge_iterator()):
+        label = hash((u, v, i)) if dd['ind'].is_one() else dd['ind']
+        b = I[idx[v]] - I[idx[u]]
+        rows.append(b - ref.setdefault(label, b))
+
+    # Orthonormal basis (n_orbit x p) of the admissible orbit layouts
+    # {M @ theta : rows @ theta = 0}. The fixed nodes also get rows e_i, so
+    # the displacements never move them.
+    basis = lambda R: orth(M @ null_space(np.array(R)))
+    fixed_rows = [I[i] for i in fixed] if fixed is not None else []
+    cons = basis(rows + fixed_rows)
+    # Project the initial layout so that it already satisfies the constraints.
+    B0 = basis(rows)
+    pos_arr = B0 @ (B0.T @ pos_arr)
+
+    if method == "auto":
+        method = "force" if len(onodes) < 500 else "energy"
+    # Fixed nodes are handled by `cons`, so the solvers get fixed=None.
+    if method == "energy":
+        A = pnet.utils.adjacency_matrix_scp(O, weight=weight)
         if k is None and fixed is not None:
             # We must adjust k by domain size for layouts not near 1x1
-            nnodes, _ = A.shape
-            k = dom_size / np.sqrt(nnodes)
+            k = dom_size / np.sqrt(len(onodes))
         pos = _sparse_fruchterman_reingold(
-            A, k, pos_arr, cons, fixed, iterations, threshold, dim, seed, method, gravity
+            A, k, pos_arr, cons, None, iterations, threshold, dim, seed, method, gravity
         )
     else:
-        A = pnet.utils.adjacency_matrix_np(G, weight=weight)
+        A = pnet.utils.adjacency_matrix_np(O, weight=weight)
         if k is None and fixed is not None:
             # We must adjust k by domain size for layouts not near 1x1
-            nnodes, _ = A.shape
-            k = dom_size / np.sqrt(nnodes)
+            k = dom_size / np.sqrt(len(onodes))
         pos = _fruchterman_reingold(
-            A, k, pos_arr, cons, fixed, iterations, threshold, dim, seed
+            A, k, pos_arr, cons, None, iterations, threshold, dim, seed
         )
     if fixed is None and scale is not None:
-        # TODO Define utils
+        # translation + uniform scaling keep the layout admissible
         pos = rescale_layout(pos, scale=scale) + center
-    pos = dict(zip(G, pos))
+
+    # Recover theta from the orbit layout (exact: pos lies in the range of M).
+    theta = np.linalg.lstsq(M, pos, rcond=None)[0]
+    pos, directions = dict(zip(nodes, theta[:n])), dict(zip(gens, theta[n:]))
 
     if store_pos_as is not None:
         dict_save = {n : {store_pos_as: xy} for n, xy in pos.items()}
         G.set_vertices(dict_save)
 
-    return pos
+    return pos, directions
 
 
 fruchterman_reingold_layout = periodic_layout
 
 
-@np_random_state(7)
+@np_random_state(8)
 def _fruchterman_reingold(
     A, k=None, pos=None, cons=None, fixed=None, iterations=50, threshold=1e-4, dim=2, seed=None
 ):
@@ -395,17 +442,19 @@ def _fruchterman_reingold(
         np.clip(distance, 0.01, None, out=distance)
         # displacement "force"
 
-        # TODO - STEP WHERE I CAN MODIFY
         displacement = np.einsum(
             "ijk,ij->ik", delta, (k * k / distance**2 - A * distance / k)
         )
+        if cons is not None:
+            # keep only the admissible part of the forces (P = cons @ cons.T)
+            displacement = cons @ (cons.T @ displacement)
         # update positions
         length = np.linalg.norm(displacement, axis=-1)
         # Threshold the minimum length prior to position scaling
         # See gh-8113 for detailed discussion of the threshold
         length = np.clip(length, a_min=0.01, a_max=None)
-        # TODO - 
-        delta_pos = np.einsum("ij,i->ij", displacement, t / length)
+        # with constraints use ONE scale for all nodes (a per-node one breaks them)
+        delta_pos = displacement * (t / length[:, None] if cons is None else t / length.max())
         if fixed is not None:
             # don't change positions of fixed nodes
             delta_pos[fixed] = 0.0
@@ -416,7 +465,7 @@ def _fruchterman_reingold(
             break
     return pos
 
-@np_random_state(7)
+@np_random_state(8)
 def _sparse_fruchterman_reingold(
     A,
     k=None,
@@ -494,12 +543,16 @@ def _sparse_fruchterman_reingold(
             displacement[:, i] += (
                 delta * (k * k / distance**2 - Ai * distance / k)
             ).sum(axis=1)
+        if cons is not None:
+            # keep only the admissible part of the forces (P = cons @ cons.T)
+            displacement = (cons @ (cons.T @ displacement.T)).T
         # update positions
         length = np.sqrt((displacement**2).sum(axis=0))
         # Threshold the minimum length prior to position scaling
         # See gh-8113 for detailed discussion of the threshold
         length = np.clip(length, a_min=0.01, a_max=None)
-        delta_pos = (displacement * t / length).T
+        # with constraints use ONE scale for all nodes (a per-node one breaks them)
+        delta_pos = (displacement * t / (length if cons is None else length.max())).T
         pos += delta_pos
         # cool temperature
         t -= dt
@@ -567,11 +620,21 @@ def _energy_fruchterman_reingold(
         grad[fixed] = 0.0
         return cost, grad.ravel()
 
+    # Optimize over reduced coordinates y with pos = B @ y, so every layout the
+    # optimizer visits satisfies the constraints; by the chain rule, the
+    # gradient of y is B.T @ grad. Without constraints, B is the identity.
+    B = sp.sparse.eye(nnodes) if cons is None else cons
+
+    def _cost_reduced(y):
+        cost, grad = _cost_FR((B @ y.reshape(-1, dim)).ravel())
+        return cost, (B.T @ grad.reshape(nnodes, dim)).ravel()
+
     # Optimization of the energy function by L-BFGS algorithm
     options = {"maxiter": iterations, "gtol": threshold}
-    return sp.optimize.minimize(
-        _cost_FR, pos.ravel(), method="L-BFGS-B", jac=True, options=options
-    ).x.reshape((nnodes, dim))
+    y = sp.optimize.minimize(
+        _cost_reduced, (B.T @ pos).ravel(), method="L-BFGS-B", jac=True, options=options
+    ).x
+    return B @ y.reshape(-1, dim)
 
 
 def rescale_layout(pos, scale=1):
@@ -612,9 +675,9 @@ def rescale_layout(pos, scale=1):
     if lim > 0:
         pos *= scale / lim
     return pos
-r"""
+
 def rescale_layout_dict(pos, scale=1):
-    #Return a dictionary of scaled positions keyed by node
+    """Return a dictionary of scaled positions keyed by node
 
     Parameters
     ----------
@@ -637,11 +700,11 @@ def rescale_layout_dict(pos, scale=1):
     >>> pos = {0: np.array((0, 0)), 1: np.array((-1, 1)), 2: np.array((-0.5, 0.5))}
     >>> nx.rescale_layout_dict(pos, scale=2)
     {0: array([ 2., -2.]), 1: array([-2.,  2.]), 2: array([0., 0.])}
-
+    
     See Also
     --------
     rescale_layout
-    #
+    """
     import numpy as np
 
     if not pos:  # empty_graph
@@ -649,4 +712,3 @@ def rescale_layout_dict(pos, scale=1):
     pos_v = np.array(list(pos.values()))
     pos_v = rescale_layout(pos_v, scale=scale)
     return dict(zip(pos, pos_v))
-"""
