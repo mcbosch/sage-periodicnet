@@ -319,7 +319,7 @@ def spring_layout(
 
     # Sparse matrix
     if len(G) >= 500 or method == "energy":
-        A = sparse.csr_matrix(G.adjacency_matrix())
+        A = pnet.utils.adjacency_matrix_scp(G, weight=weight)
         if k is None and fixed is not None:
             # We must adjust k by domain size for layouts not near 1x1
             nnodes, _ = A.shape
@@ -328,8 +328,7 @@ def spring_layout(
             A, k, pos_arr, fixed, iterations, threshold, dim, seed, method, gravity
         )
     else:
-        # TODO Allow weights
-        A = np.array(G.adjacency_matrix())
+        A = pnet.utils.adjacency_matrix_np(G, weight=weight)
         if k is None and fixed is not None:
             # We must adjust k by domain size for layouts not near 1x1
             nnodes, _ = A.shape
