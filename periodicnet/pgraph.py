@@ -56,7 +56,7 @@ class PGraph(Graph):
     """
 
     def __init__(self, data=None, group=None, names=None, pos=None, loops=None,
-                 format=None, weighted=None, data_structure='sparse',
+                 format=None, data_structure='sparse',
                  vertex_labels=True, name=None, multiedges=None,
                  convert_empty_dict_labels_to_None=None, sparse=True,
                  immutable=False, hash_labels=None):
@@ -85,7 +85,7 @@ class PGraph(Graph):
 
         # Define fundamental graph
         Graph.__init__(self, data=data, pos=pos, loops=loops, format=format,
-                         weighted=weighted, data_structure=data_structure,
+                         weighted=None, data_structure=data_structure,
                          vertex_labels=vertex_labels, name=name,
                          multiedges=multiedges,
                          convert_empty_dict_labels_to_None=convert_empty_dict_labels_to_None,
@@ -130,15 +130,12 @@ class PGraph(Graph):
         
         return self._group.one() if index is None else self._group(index)
 
-    def add_edge(self, u, v, label=None, index=None):
+    def add_edge(self, u, v, index=None, **kwargs):
         dd = {}
-        if isinstance(label, dict):
-            dd.update(label)
-        elif label is not None:
-            dd['label'] = label
-        
         if 'ind' not in dd:
             dd['ind'] = self._index(index)
+        for key, value in kwargs.items():
+            dd[key] = value
 
         Graph.add_edge(self, u, v, dd)
 
@@ -147,13 +144,14 @@ class PGraph(Graph):
             u, v, dd = e
             if not isinstance(dd, dict):
                 if dd:
+                    # TODO -> set first value as index?
                     dd = {'label': dd}
                 else:
                     dd = {}
 
             dd['ind'] = dd.get('ind', self._index(None))
             return u, v, dd
-
+        # TODO -> create tests for add_edges
         Graph.add_edges(self, (with_index(e) for e in edges), loops=loops)
 
     def set_edge_label(self, u, v, l):
