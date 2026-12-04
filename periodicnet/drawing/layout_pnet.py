@@ -33,16 +33,14 @@ import periodicnet as pnet
 from networkx.utils import np_random_state
 
 __all__ = [
-    "spring_layout",
+    "periodic_layout",
 ]
 
 r"""
 TODO LIST
-    Define a utils in main with:
-    - Add sparse_further...
-    - Add rescale
-    - to_numpy_array
-    - to_scipy_sparse_array
+    I think for our package we can remove the sparse version because we are 
+    going to compute the positions with a small graph and then use that each 
+    element of the group represents a direction to compute the other directions.
 """
 
 def _process_params(G, center, dim):
@@ -103,29 +101,15 @@ def random_layout(G, center=None, dim=2, seed=None, store_pos_as=None):
     -------
     pos : dict
         A dictionary of positions keyed by node
-
-    Examples
-    --------
-    >>> G = pnet.cicle(6)
-    >>> pos = pnet.random_layout(G)
-    >>> # suppress the returned dict and store on the graph directly
-    >>> _ = nx.random_layout(G, seed=42, store_pos_as="pos")
-    >>> pprint(pnet.get_node_attributes(G, "pos"))
-    {0: array([0.37454012, 0.9507143 ], dtype=float32),
-     1: array([0.7319939, 0.5986585], dtype=float32),
-     2: array([0.15601864, 0.15599452], dtype=float32),
-     3: array([0.05808361, 0.8661761 ], dtype=float32),
-     4: array([0.601115 , 0.7080726], dtype=float32),
-     5: array([0.02058449, 0.96990985], dtype=float32),
-     6: array([0.83244264, 0.21233912], dtype=float32)}
     """
+
     import numpy as np
 
     if seed == None:
         msg = "Please set a seed np.random.default_rng\nDefault not implemented yet"
         raise ValueError(msg)
     G, center = _process_params(G, center, dim)
-    # TODO Chek util decoration set random_state
+
     pos = seed.rand(len(G), dim) + center
     pos = pos.astype(np.float32)
     pos = dict(zip(G, pos))
@@ -136,9 +120,34 @@ def random_layout(G, center=None, dim=2, seed=None, store_pos_as=None):
 
     return pos
 
+def orbit_positions(G, pos, directions, orbit_size):
+    r"""
+    This method computes the positions of the orbit of
+    our graph for an initial position and a dict of directions
+    that defines a direction for each group generator.
+    """
+    Orbit = G.orbit(orbit_size)
+    orb_pos = {}
+    for v in Orbit.vertices():
+        if v[1] == '1':
+            orb_pos[v] = pos[v[0]]
+            continue
+
+        movements = v[1].split('*')
+        position0 = pos[v[0]]
+        for move in movements:
+            move = move.split('^')
+            g = move[0]
+            times = 1 if len(move) == 1 else int(move[1])
+            position0 += times*directions[g]
+
+        orb_pos[v] = position0
+
+    return orb_pos
+
 
 @np_random_state("seed")
-def spring_layout(
+def periodic_layout(
     G,
     k=None,
     pos=None,
@@ -146,6 +155,7 @@ def spring_layout(
     iterations=50,
     threshold=1e-4,
     weight="weight",
+    orbit_size=3,
     scale=1,
     center=None,
     dim=2,
@@ -155,27 +165,18 @@ def spring_layout(
     method="auto",
     gravity=1.0,
 ):
-    """Position nodes using Fruchterman-Reingold force-directed algorithm.
+    """
+    # TODO
+    Position nodes using adapted version of Fruchterman-Reingold force-directed 
+    algorithm. This adaptation defines a constraint over the force directions, s.t.
+    edges with the same label must have same directions. 
 
-    The algorithm simulates a force-directed representation of the network
-    treating edges as springs holding nodes close, while treating nodes
-    as repelling objects, sometimes called an anti-gravity force.
-    Simulation continues until the positions are close to an equilibrium.
-
-    There are some hard-coded values: minimal distance between
-    nodes (0.01) and "temperature" of 0.1 to ensure nodes don't fly away.
-    During the simulation, `k` helps determine the distance between nodes,
-    though `scale` and `center` determine the size and place after
-    rescaling occurs at the end of the simulation.
-
-    Fixing some nodes doesn't allow them to move in the simulation.
-    It also turns off the rescaling feature at the simulation's end.
-    In addition, setting `scale` to `None` turns off rescaling.
+    This way we can plot any orbit of the graph extending with the directions defined
+    over each generator of the group.
 
     Parameters
     ----------
-    G : NetworkX graph or list of nodes
-        A position will be assigned to every node in G.
+    G : PGraph
 
     k : float (default=None)
         Optimal distance between nodes.  If None the distance is set to
@@ -243,24 +244,14 @@ def spring_layout(
     Returns
     -------
     pos : dict
-        A dictionary of positions keyed by node
+        A dictionary of position of each node of the fundamental domain.
 
-    Examples
-    --------
-    >>> from pprint import pprint
-    >>> G = nx.path_graph(4)
-    >>> pos = nx.spring_layout(G)
-    >>> # suppress the returned dict and store on the graph directly
-    >>> _ = nx.spring_layout(G, seed=123, store_pos_as="pos")
-    >>> pprint(nx.get_node_attributes(G, "pos"))
-    {0: array([-0.61495802, -1.        ]),
-     1: array([-0.21789544, -0.35432583]),
-     2: array([0.21847843, 0.35527369]),
-     3: array([0.61437502, 0.99905215])}
+    directions : dict 
+        A dictionary of directions for each generator of the group
 
-
-    # The same using longer but equivalent function name
-    >>> pos = nx.fruchterman_reingold_layout(G)
+    NOTE
+    ----
+        This code is recycled from NetworkX layout code.
 
     References
     ----------
@@ -283,6 +274,11 @@ def spring_layout(
         method = "force" if len(G) < 500 else "energy"
 
     G, center = _process_params(G, center, dim)
+
+    # 1. TODO . Define initial directions for the group generators
+    # 2. TODO . Define positions of orbit with mehod defined above
+    # 3. TODO . Define constraints in variable `cons`
+    cons = None # TODO
 
     if fixed is not None:
         if pos is None:
@@ -312,7 +308,6 @@ def spring_layout(
     if len(G) == 0:
         return {}
     if len(G) == 1:
-        # TODO
         pos = {G.vertices()[0]: center}
         if store_pos_as is not None:
             dict_save = {n : {store_pos_as: xy} for n, xy in pos.items()}
@@ -351,7 +346,7 @@ def spring_layout(
     return pos
 
 
-fruchterman_reingold_layout = spring_layout
+fruchterman_reingold_layout = periodic_layout
 
 
 @np_random_state(7)
