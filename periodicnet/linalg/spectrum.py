@@ -36,7 +36,7 @@ def spectra_surfaces(G, n=200) -> tuple:
         Z = [np.zeros(n) for _ in range(size_L)]
         for i in range(n):
             x = I[i]
-            eig_vals = np.sort(np.linalg.eigvals(L_num(x))).real
+            eig_vals = np.sort(np.linalg.eigvalsh(L_num(x))).real
             for k in range(size_L):
                 Z[k][i] = eig_vals[k]
 
@@ -52,7 +52,7 @@ def spectra_surfaces(G, n=200) -> tuple:
         for i in range(n):
             for j in range(n):
                 x, y = X[i, j], Y[i, j]
-                eig_vals = np.sort(np.linalg.eigvals(L_num(x, y))).real
+                eig_vals = np.sort(np.linalg.eigvalsh(L_num(x, y))).real
                 for k in range(size_L):
                     Z[k][i, j] = eig_vals[k]
 
@@ -86,7 +86,7 @@ def spectra_covering_graph(G, n=200) -> list:
     ngen = G.group().ngens()
     min_max_eigs = [{'min': 2, 'max':0} for i in range(nnodes)]
     for values in product(I, repeat=ngen):
-        eigs = np.sort(np.linalg.eigvals(L_num(*values))).real
+        eigs = np.sort(np.linalg.eigvalsh(L_num(*values))).real
         for i in range(nnodes):
             if min_max_eigs[i]['min'] > eigs[i]:
                 min_max_eigs[i]['min'] = eigs[i]
