@@ -10,6 +10,7 @@ different methods that uses periodicnet.PGraphs.
 __all__ = [
     "adjacency_matrix_np",
     "adjacency_matrix_scp",
+    "copy",
 ]
 
 def adjacency_matrix_np(G, weight=None):
@@ -87,4 +88,15 @@ def adjacency_matrix_scp(G, weight=None):
     A = csr_array((data, (rows, cols)), shape=(nnodes, nnodes))
     return A
 
-    
+def copy(G):
+    ngens = G.group().ngen()
+    g2 = pnet.PGraph(group=ngens, names='cd')
+    P = g2.group()
+    edges = []
+    for e in G.edge_iterator():
+        ind = e[-1]['ind'].exponents()
+        dd = e[-1].copy()
+        dd['ind'] = P(ind) 
+        edges.append((e[0], e[1], dd))
+    g2.add_edges(edges)
+    return g2

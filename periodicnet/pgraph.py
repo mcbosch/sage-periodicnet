@@ -263,3 +263,15 @@ class PGraph(Graph):
         O.add_edges(((u, str(g)), (v, str(g * dd['ind']))) for u, v, dd in self.edge_iterator()
                     for g in S if g * dd['ind'] in S)
         return O
+
+    def to_nx(self):
+        r"""
+        Returns the graph with all the attributes as a networkx graph
+        """
+        import networkx as nx
+
+        N = nx.MultiGraph()
+        N.add_nodes_from(self.vertex_iterator())
+        for e in self.edge_iterator():
+            N.add_edge(e[0], e[1], **e[-1])
+        return N
